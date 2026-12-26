@@ -11,9 +11,13 @@ const contestSchema = z.object({
   durationSeconds: z.number().int().min(0),
 });
 
+const phaseSchema = z.object({
+  phase: z.string().min(1),
+});
+
 const responseSchema = z.object({
   status: z.literal('OK'),
-  result: z.array(contestSchema),
+  result: z.array(z.unknown()),
 });
 
 const statusSchema = z.object({
@@ -63,8 +67,24 @@ export default tool(
       throw new Error('Malformed Codeforces contest response.');
     }
 
-    const contests = result.data.result
-      .filter((contest) => contest.phase === 'BEFORE')
+    const upcomingContests: z.infer<typeof contestSchema>[] = [];
+    for (const record of result.data.result) {
+      const phaseResult = phaseSchema.safeParse(record);
+      if (!phaseResult.success) {
+        throw new Error('Malformed Codeforces contest response.');
+      }
+      if (phaseResult.data.phase !== 'BEFORE') {
+        continue;
+      }
+
+      const contestResult = contestSchema.safeParse(record);
+      if (!contestResult.success) {
+        throw new Error('Malformed Codeforces contest response.');
+      }
+      upcomingContests.push(contestResult.data);
+    }
+
+    const contests = upcomingContests
       .sort((a, b) => a.startTimeSeconds - b.startTimeSeconds)
       .slice(0, limit);
 

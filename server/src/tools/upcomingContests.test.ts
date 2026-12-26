@@ -24,7 +24,7 @@ function contest(
   };
 }
 
-function response(contests: Contest[]): Response {
+function response(contests: readonly Partial<Contest>[]): Response {
   return Response.json({ status: 'OK', result: contests });
 }
 
@@ -52,6 +52,24 @@ describe('upcoming contests tool', () => {
         'Earlier contest - 2026-01-01 00:00 UTC - 2h 0m - https://codeforces.com/contests/1',
         'Later contest - 2026-01-03 00:00 UTC - 2h 0m - https://codeforces.com/contests/3',
       ].join('\n'),
+    );
+  });
+
+  it('ignores an incomplete finished contest and includes a valid upcoming contest', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      response([
+        {
+          id: 4,
+          name: 'Old contest',
+          phase: 'FINISHED',
+          durationSeconds: 7200,
+        },
+        contest(1, 1_767_225_600, { name: 'Valid upcoming contest' }),
+      ]),
+    );
+
+    await expect(upcomingContests.invoke({ limit: 10 })).resolves.toBe(
+      'Valid upcoming contest - 2026-01-01 00:00 UTC - 2h 0m - https://codeforces.com/contests/1',
     );
   });
 
@@ -137,9 +155,12 @@ describe('upcoming contests tool', () => {
   it.each([
     null,
     { status: 'OK', result: {} },
+    { status: 'OK', result: [{ id: 1, name: 'Missing phase', startTimeSeconds: 1_767_052_800, durationSeconds: 7_200 }] },
     { status: 'OK', result: [{ ...contest(1, 1_767_052_800), id: '1' }] },
     { status: 'OK', result: [{ ...contest(1, 1_767_052_800), name: '' }] },
     { status: 'OK', result: [{ ...contest(1, 1_767_052_800), startTimeSeconds: -1 }] },
+    { status: 'OK', result: [{ ...contest(1, 1_767_052_800), durationSeconds: -1 }] },
+    { status: 'OK', result: [{ id: 1, name: 'Missing start time', phase: 'BEFORE', durationSeconds: 7_200 }] },
   ])('rejects malformed response or contest records', async (body) => {
     vi.mocked(fetch).mockResolvedValue(Response.json(body));
 
