@@ -82,6 +82,31 @@ describe('AppHeader export', () => {
     expect(click).toHaveBeenCalledOnce();
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:chat-export');
   });
+
+  it('shows Questions only when there are at least three user messages', () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })));
+    const messages: Message[] = [
+      { id: '1', role: 'user', content: 'First?' },
+      { id: '2', role: 'assistant', content: 'Answer' },
+      { id: '3', role: 'user', content: 'Second?' },
+    ];
+    const { rerender } = render(
+      <ThemeProvider>
+        <AppHeader title="Chat" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={messages} />
+      </ThemeProvider>,
+    );
+    expect(screen.queryByRole('button', { name: 'Questions' })).not.toBeInTheDocument();
+
+    rerender(
+      <ThemeProvider>
+        <AppHeader title="Chat" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={[
+          ...messages,
+          { id: '4', role: 'user', content: 'Third?' },
+        ]} />
+      </ThemeProvider>,
+    );
+    expect(screen.getByRole('button', { name: 'Questions' })).toBeInTheDocument();
+  });
 });
 
 describe('AppHeader account data export', () => {

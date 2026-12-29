@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../api/client.ts';
 import {
@@ -98,6 +98,7 @@ export function ChatPage() {
   const regenerationInProgress = useRef(false);
   const isNearBottomRef = useRef(true);
   const lastScrollTopRef = useRef(0);
+  const manualNavigationRef = useRef(false);
   const currentChat = chats.find((chat) => chat.id === chatId);
   const activeTitle = currentChat?.title;
   const title = activeTitle || 'New chat';
@@ -114,9 +115,33 @@ export function ChatPage() {
   }
 
   function resetAutoScroll() {
+    manualNavigationRef.current = false;
     isNearBottomRef.current = true;
     lastScrollTopRef.current = scrollContainerRef.current?.scrollTop ?? 0;
   }
+
+  const startManualNavigation = useCallback(() => {
+    manualNavigationRef.current = true;
+    isNearBottomRef.current = false;
+  }, []);
+
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const scrollContainer = container;
+
+    function finishManualNavigation() {
+      if (!manualNavigationRef.current) return;
+      manualNavigationRef.current = false;
+      if (isNearBottom(scrollContainer, RESUME_AUTOSCROLL_THRESHOLD)) {
+        isNearBottomRef.current = true;
+      }
+      lastScrollTopRef.current = scrollContainer.scrollTop;
+    }
+
+    container.addEventListener('scrollend', finishManualNavigation);
+    return () => container.removeEventListener('scrollend', finishManualNavigation);
+  }, []);
 
   useEffect(() => {
     currentChatId.current = chatId;
@@ -632,17 +657,34 @@ export function ChatPage() {
       <main className="flex min-h-0 min-w-0 flex-1 flex-col">
         <AppHeader
           title={title}
+          chatId={chatId}
           sidebarCollapsed={sidebarCollapsed}
           onMenuClick={openSidebar}
           messages={messages}
           busy={busy}
           onShortcutsClick={() => setShortcutsOpen(true)}
+          onNavigateToMessage={startManualNavigation}
         />
-
         <section
+          data-chat-scroll-container="true"
           ref={scrollContainerRef}
           className="min-h-0 flex-1 overflow-y-auto px-5 pb-10 pt-4 sm:px-10"
+          onWheel={() => {
+            manualNavigationRef.current = false;
+          }}
+          onTouchStart={() => {
+            manualNavigationRef.current = false;
+          }}
+          onPointerDown={() => {
+            manualNavigationRef.current = false;
+          }}
+          onKeyDown={(event) => {
+            if (['PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
+              manualNavigationRef.current = false;
+            }
+          }}
           onScroll={(event) => {
+            if (manualNavigationRef.current) return;
             const container = event.currentTarget;
             const { scrollHeight, scrollTop, clientHeight } = container;
             const distance = scrollHeight - scrollTop - clientHeight;
