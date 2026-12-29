@@ -7,6 +7,7 @@ import { buildAgent } from './agent/agent.js';
 import { RESPONSE_STYLES } from './agent/responseStyles.js';
 import { buildTitleAgent } from './agent/titleAgent.js';
 import { createApp } from './app.js';
+import { messageDAO } from './DAO/message.dao.js';
 import { ChatModel } from './models/chat.model.js';
 import { MessageModel } from './models/message.model.js';
 import { UserModel } from './models/user.model.js';
@@ -950,6 +951,63 @@ describe('conversation API', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe('INVALID_REGENERATION');
+    expect(await MessageModel.countDocuments({ chatId: chat._id })).toBe(3);
+  });
+
+  it.each([
+    ['all three messages share a timestamp', '2026-01-01T00:00:00.000Z'],
+    ['only the answer and newer question share a timestamp', '2025-12-31T23:59:59.999Z'],
+  ])('rejects regeneration using _id order when %s', async (_case, firstQuestionAt) => {
+    const generate = vi.spyOn(ScriptedModel.prototype, '_generate');
+    const app = scriptedApp([new AIMessage('This must not be generated.')]);
+    const token = await register(app, 'tied-regenerate@example.com');
+    const user = await UserModel.findOne({ email: 'tied-regenerate@example.com' });
+    const chat = await ChatModel.create({ userId: user?._id });
+    const tiedAt = new Date('2026-01-01T00:00:00.000Z');
+    const messages = [
+      {
+        _id: '000000000000000000000001',
+        role: 'user' as const,
+        content: 'First question.',
+        createdAt: new Date(firstQuestionAt),
+      },
+      {
+        _id: '000000000000000000000002',
+        role: 'assistant' as const,
+        content: 'First answer.',
+        createdAt: tiedAt,
+      },
+      {
+        _id: '000000000000000000000003',
+        role: 'user' as const,
+        content: 'Second question.',
+        createdAt: tiedAt,
+      },
+    ];
+    for (const message of messages) {
+      await MessageModel.create({ ...message, chatId: chat._id, userId: user?._id });
+    }
+
+    const history = await messageDAO.findRecentForChat(String(chat._id), 21);
+    expect(history.map((message) => message.content)).toEqual([
+      'First question.',
+      'First answer.',
+      'Second question.',
+    ]);
+    expect(history[1]?.createdAt).toEqual(history[2]?.createdAt);
+    const latestPair = await messageDAO.findRecentForChat(String(chat._id), 2);
+    expect(latestPair.map((message) => message.content)).toEqual([
+      'First answer.',
+      'Second question.',
+    ]);
+
+    const response = await request(app)
+      .post(`/api/conversation/${chat._id}/regenerate`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('INVALID_REGENERATION');
+    expect(generate).not.toHaveBeenCalled();
     expect(await MessageModel.countDocuments({ chatId: chat._id })).toBe(3);
   });
 
