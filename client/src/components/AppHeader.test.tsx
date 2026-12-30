@@ -96,14 +96,15 @@ describe('AppHeader export', () => {
     ];
     const { rerender } = render(
       <ThemeProvider>
-        <AppHeader title="Chat" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={messages} />
+        <AppHeader onSearchClick={vi.fn()} title="Chat" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={messages} />
       </ThemeProvider>,
+      { wrapper: MemoryRouter },
     );
     expect(screen.queryByRole('button', { name: 'Questions' })).not.toBeInTheDocument();
 
     rerender(
       <ThemeProvider>
-        <AppHeader title="Chat" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={[
+        <AppHeader onSearchClick={vi.fn()} title="Chat" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={[
           ...messages,
           { id: '4', role: 'user', content: 'Third?' },
         ]} />
