@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -158,9 +159,9 @@ describe('QuestionOutline', () => {
       { id: 'u3', role: 'user', content: 'Third question?' },
     ];
     render(
-      <ThemeProvider>
-        <AppHeader title="Chat" chatId="chat-1" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={messages} />
-      </ThemeProvider>,
+      <MemoryRouter><ThemeProvider>
+        <AppHeader onSearchClick={vi.fn()} title="Chat" chatId="chat-1" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={messages} />
+      </ThemeProvider></MemoryRouter>,
     );
 
     await userEvent.click(screen.getByRole('button', { name: 'Questions' }));
@@ -282,25 +283,25 @@ describe('QuestionOutline', () => {
     unmount();
 
     const header = render(
-      <ThemeProvider>
-        <AppHeader title="Chat" chatId="chat-1" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={[
+      <MemoryRouter><ThemeProvider>
+        <AppHeader onSearchClick={vi.fn()} title="Chat" chatId="chat-1" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={[
           ...initial,
           { id: 'u2', role: 'user', content: 'New question?' },
           { id: 'u-extra', role: 'user', content: 'Extra question?' },
         ]} />
-      </ThemeProvider>,
+      </ThemeProvider></MemoryRouter>,
     );
     await userEvent.click(screen.getByRole('button', { name: 'Questions' }));
     expect(screen.getByRole('dialog', { name: 'Questions' })).toBeInTheDocument();
 
     header.rerender(
-      <ThemeProvider>
-        <AppHeader title="Another chat" chatId="chat-2" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={[
+      <MemoryRouter><ThemeProvider>
+        <AppHeader onSearchClick={vi.fn()} title="Another chat" chatId="chat-2" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={[
           { id: 'u3', role: 'user', content: 'Different question?' },
           { id: 'u4', role: 'user', content: 'Another question?' },
           { id: 'u5', role: 'user', content: 'Third question?' },
         ]} />
-      </ThemeProvider>,
+      </ThemeProvider></MemoryRouter>,
     );
     expect(screen.queryByRole('dialog', { name: 'Questions' })).not.toBeInTheDocument();
   });
@@ -957,9 +958,9 @@ describe('QuestionOutline', () => {
       { id: 'u3', role: 'user', content: 'Third?' },
     ];
     render(
-      <ThemeProvider>
-        <AppHeader title="Chat" chatId="chat-1" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={messages} />
-      </ThemeProvider>,
+      <MemoryRouter><ThemeProvider>
+        <AppHeader onSearchClick={vi.fn()} title="Chat" chatId="chat-1" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={messages} />
+      </ThemeProvider></MemoryRouter>,
     );
     const trigger = screen.getByRole('button', { name: 'Questions' });
     await userEvent.click(trigger);
@@ -989,9 +990,9 @@ describe('QuestionOutline', () => {
         {messages.map((message) => (
           <article key={message.id} tabIndex={-1} data-user-message="true" data-message-id={message.id}>{message.content}</article>
         ))}
-        <ThemeProvider>
-          <AppHeader title="Chat" chatId="chat-1" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={messages} />
-        </ThemeProvider>
+        <MemoryRouter><ThemeProvider>
+          <AppHeader onSearchClick={vi.fn()} title="Chat" chatId="chat-1" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={messages} />
+        </ThemeProvider></MemoryRouter>
       </>,
     );
     const trigger = screen.getByRole('button', { name: 'Questions' });
@@ -1010,21 +1011,21 @@ describe('QuestionOutline', () => {
       { id: 'u3', role: 'user', content: 'Third?' },
     ];
     const header = render(
-      <ThemeProvider>
-        <AppHeader title="Chat" chatId="chat-1" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={messages} />
-      </ThemeProvider>,
+      <MemoryRouter><ThemeProvider>
+        <AppHeader onSearchClick={vi.fn()} title="Chat" chatId="chat-1" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={messages} />
+      </ThemeProvider></MemoryRouter>,
     );
     const trigger = screen.getByRole('button', { name: 'Questions' });
     await userEvent.click(trigger);
 
     header.rerender(
-      <ThemeProvider>
-        <AppHeader title="Another chat" chatId="chat-2" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={[
+      <MemoryRouter><ThemeProvider>
+        <AppHeader onSearchClick={vi.fn()} title="Another chat" chatId="chat-2" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={[
           { id: 'u4', role: 'user', content: 'Fourth?' },
           { id: 'u5', role: 'user', content: 'Fifth?' },
           { id: 'u6', role: 'user', content: 'Sixth?' },
         ]} />
-      </ThemeProvider>,
+      </ThemeProvider></MemoryRouter>,
     );
     await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
