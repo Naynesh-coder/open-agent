@@ -160,7 +160,7 @@ describe('QuestionOutline', () => {
     ];
     render(
       <MemoryRouter><ThemeProvider>
-        <AppHeader onSearchClick={vi.fn()} title="Chat" chatId="chat-1" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={messages} />
+        <AppHeader textSize="default" onTextSizeChange={vi.fn()} onSearchClick={vi.fn()} title="Chat" chatId="chat-1" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={messages} />
       </ThemeProvider></MemoryRouter>,
     );
 
@@ -284,7 +284,7 @@ describe('QuestionOutline', () => {
 
     const header = render(
       <MemoryRouter><ThemeProvider>
-        <AppHeader onSearchClick={vi.fn()} title="Chat" chatId="chat-1" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={[
+        <AppHeader textSize="default" onTextSizeChange={vi.fn()} onSearchClick={vi.fn()} title="Chat" chatId="chat-1" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={[
           ...initial,
           { id: 'u2', role: 'user', content: 'New question?' },
           { id: 'u-extra', role: 'user', content: 'Extra question?' },
@@ -296,7 +296,7 @@ describe('QuestionOutline', () => {
 
     header.rerender(
       <MemoryRouter><ThemeProvider>
-        <AppHeader onSearchClick={vi.fn()} title="Another chat" chatId="chat-2" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={[
+        <AppHeader textSize="default" onTextSizeChange={vi.fn()} onSearchClick={vi.fn()} title="Another chat" chatId="chat-2" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={[
           { id: 'u3', role: 'user', content: 'Different question?' },
           { id: 'u4', role: 'user', content: 'Another question?' },
           { id: 'u5', role: 'user', content: 'Third question?' },
@@ -959,7 +959,7 @@ describe('QuestionOutline', () => {
     ];
     render(
       <MemoryRouter><ThemeProvider>
-        <AppHeader onSearchClick={vi.fn()} title="Chat" chatId="chat-1" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={messages} />
+        <AppHeader textSize="default" onTextSizeChange={vi.fn()} onSearchClick={vi.fn()} title="Chat" chatId="chat-1" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={messages} />
       </ThemeProvider></MemoryRouter>,
     );
     const trigger = screen.getByRole('button', { name: 'Questions' });
@@ -991,7 +991,7 @@ describe('QuestionOutline', () => {
           <article key={message.id} tabIndex={-1} data-user-message="true" data-message-id={message.id}>{message.content}</article>
         ))}
         <MemoryRouter><ThemeProvider>
-          <AppHeader onSearchClick={vi.fn()} title="Chat" chatId="chat-1" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={messages} />
+          <AppHeader textSize="default" onTextSizeChange={vi.fn()} onSearchClick={vi.fn()} title="Chat" chatId="chat-1" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={messages} />
         </ThemeProvider></MemoryRouter>
       </>,
     );
@@ -1012,7 +1012,7 @@ describe('QuestionOutline', () => {
     ];
     const header = render(
       <MemoryRouter><ThemeProvider>
-        <AppHeader onSearchClick={vi.fn()} title="Chat" chatId="chat-1" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={messages} />
+        <AppHeader textSize="default" onTextSizeChange={vi.fn()} onSearchClick={vi.fn()} title="Chat" chatId="chat-1" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={messages} />
       </ThemeProvider></MemoryRouter>,
     );
     const trigger = screen.getByRole('button', { name: 'Questions' });
@@ -1020,7 +1020,7 @@ describe('QuestionOutline', () => {
 
     header.rerender(
       <MemoryRouter><ThemeProvider>
-        <AppHeader onSearchClick={vi.fn()} title="Another chat" chatId="chat-2" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={[
+        <AppHeader textSize="default" onTextSizeChange={vi.fn()} onSearchClick={vi.fn()} title="Another chat" chatId="chat-2" sidebarCollapsed={false} onMenuClick={vi.fn()} messages={[
           { id: 'u4', role: 'user', content: 'Fourth?' },
           { id: 'u5', role: 'user', content: 'Fifth?' },
           { id: 'u6', role: 'user', content: 'Sixth?' },

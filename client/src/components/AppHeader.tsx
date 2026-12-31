@@ -7,6 +7,8 @@ import { CopyButton } from './MessageList.tsx';
 import type { Message } from '../api/chats.ts';
 import { chatToMarkdown, chatTitleToFilename } from '../utils/chatMarkdown.ts';
 import { Link } from 'react-router-dom';
+import TextSizeControl from './TextSizeControl.tsx';
+import type { TextSize } from '../hooks/useTextSize';
 import { ApiError, exportUserData } from '../api/client.ts';
 import { QuestionOutline } from './QuestionOutline.tsx';
 
@@ -20,6 +22,8 @@ type Props = {
   messages?: readonly Message[];
   onShortcutsClick?: () => void;
   busy?: boolean;
+  textSize: TextSize;
+  onTextSizeChange: (size: TextSize) => void;
   chatId?: string;
   onNavigateToMessage?: () => void;
 };
@@ -33,8 +37,10 @@ export function AppHeader({
   onMenuClick,
   onSearchClick,
   messages = [],
-  busy = false,
   onShortcutsClick,
+  busy = false,
+  textSize,
+  onTextSizeChange,
   chatId,
   onNavigateToMessage,
 }: Props) {
@@ -113,7 +119,7 @@ export function AppHeader({
     }
   }
   return (
-    <header className="relative flex h-18 shrink-0 items-center gap-2 px-4 sm:px-6 lg:px-10">
+    <header className="relative flex min-h-18 shrink-0 flex-wrap items-center gap-2 px-4 py-2 sm:h-18 sm:flex-nowrap sm:px-6 sm:py-0 lg:px-10">
       <IconButton ref={menuButtonRef} label="Open sidebar" onClick={onMenuClick} className={sidebarCollapsed ? '' : 'md:hidden'}>
         <Icon name="panel" />
       </IconButton>
@@ -155,11 +161,15 @@ export function AppHeader({
       >
         <Icon name="download" />
       </IconButton>
+
+      <TextSizeControl value={textSize} onChange={onTextSizeChange} />
+
       {onShortcutsClick && (
         <IconButton label="Keyboard shortcuts" onClick={onShortcutsClick}>
           <Icon name="keyboard" />
         </IconButton>
       )}
+
       <ThemeToggle />
       <Link
         to="/settings"
