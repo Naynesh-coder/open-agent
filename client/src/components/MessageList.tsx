@@ -9,6 +9,7 @@ import ReactMarkdown from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import { Skeleton } from './Skeleton.tsx';
 import { MarkdownCodeBlock } from './MarkdownCodeBlock.tsx';
+import { TranslateMenu } from './TranslateMenu.tsx';
 
 
 type Greeting = {
@@ -19,6 +20,7 @@ type Greeting = {
 export type FollowUps = { messageId: string; suggestions: string[] };
 
 type Props = {
+  conversationId?: string;
   messages: Message[];
   loading?: boolean;
   busy: boolean;
@@ -116,6 +118,7 @@ function isPersistedMessageId(id: string) {
 }
 
 export function MessageList({
+  conversationId,
   messages,
   loading = false,
   busy,
@@ -141,7 +144,7 @@ export function MessageList({
 
   if (loading) {
     return (
-      <div data-testid="message-placeholders" aria-hidden="true" className="mx-auto max-w-3xl space-y-10">
+      <div data-testid="message-placeholders" aria-hidden="true" className="mx-auto max-w-3xl space-y-10 print:hidden">
         <Skeleton className="ml-auto h-14 w-1/2 rounded-card" />
         <Skeleton className="h-24 w-full rounded-card" />
         <Skeleton className="ml-auto h-14 w-2/5 rounded-card" />
@@ -189,8 +192,9 @@ export function MessageList({
       </div>
     );
   }
+
   return (
-    <div className="mx-auto max-w-3xl space-y-10">
+    <div className="chat-message-list mx-auto max-w-3xl space-y-10 print:max-w-none print:space-y-6">
       {messages.map((message, index) => {
         const canRegenerate =
           !busy &&
@@ -207,11 +211,11 @@ export function MessageList({
             data-message-id={message.id}
             className="ml-auto w-fit max-w-[85%]"
           >
-            <div className="user-message whitespace-pre-wrap rounded-card bg-accent px-5 py-3.5 leading-7 text-accent-text">
+            <div className="user-message print-user-message whitespace-pre-wrap rounded-card bg-accent px-5 py-3.5 leading-7 text-accent-text">
               {message.content}
             </div>
 
-            <div className="mt-1 flex justify-end">
+            <div className="mt-1 flex justify-end print:hidden">
               <CopyButton text={message.content} />
 
               {!busy && !message.stopped && isPersistedMessageId(message.id) && (
@@ -228,6 +232,7 @@ export function MessageList({
         ) : (
           <AssistantMessage
             key={message.id}
+            conversationId={conversationId}
             message={message}
             busy={busy}
             activeTools={activeTools}
@@ -260,6 +265,7 @@ function FollowUpChips({ suggestions, disabled, onPick }: { suggestions: string[
 }
 
 const AssistantMessage = memo(function AssistantMessage({
+  conversationId,
   message,
   busy,
   activeTools,
@@ -268,6 +274,7 @@ const AssistantMessage = memo(function AssistantMessage({
   onYes,
   onBranch,
 }: {
+  conversationId?: string;
   message: Message;
   busy: boolean;
   activeTools: ActiveTool[];
@@ -296,11 +303,11 @@ const AssistantMessage = memo(function AssistantMessage({
   const legacyTools = !pending && savedSteps.length === 0 ? message.toolsUsed ?? [] : [];
   const thinking = pending && busy && !message.content && !liveSteps.some((tool) => tool.status === 'started');
   return (
-    <article data-message-id={message.id}>
-      {liveSteps.length > 0 && <ToolStepsPanel steps={liveSteps} />}
-      {savedSteps.length > 0 && <ToolStepsPanel steps={savedSteps} />}
+    <article data-message-id={message.id} className="print-assistant-message">
+      {liveSteps.length > 0 && <div className="print:hidden"><ToolStepsPanel steps={liveSteps} /></div>}
+      {savedSteps.length > 0 && <div className="print:hidden"><ToolStepsPanel steps={savedSteps} /></div>}
       {legacyTools.length > 0 && (
-        <div className="mb-4 flex flex-wrap gap-2">
+        <div className="mb-4 flex flex-wrap gap-2 print:hidden">
           {legacyTools.map((name) => (
             <ToolBadge key={name} name={name} />
           ))}
@@ -350,8 +357,16 @@ const AssistantMessage = memo(function AssistantMessage({
         </div>
       )}
       {!pending && message.content && (
-        <div className="mt-2 flex flex-wrap items-center gap-3">
+        <div className="mt-2 flex flex-wrap items-center gap-3 print:hidden">
           <CopyButton text={message.content} />
+          {conversationId && isPersistedMessageId(message.id) && (
+            <TranslateMenu
+              key={`${message.id}:${message.content}`}
+              conversationId={conversationId}
+              messageId={message.id}
+              translations={message.translations}
+            />
+          )}
           {!busy && !message.stopped && isPersistedMessageId(message.id) && (
             <IconButton
               label="Branch from this message"

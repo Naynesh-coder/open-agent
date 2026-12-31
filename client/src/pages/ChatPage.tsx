@@ -179,7 +179,14 @@ function scrollRangeIntoView(container: HTMLElement, range: Range) {
   anchorElement?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-export function ChatPage() {
+// Chatpage Props type
+interface ChatPageProps {
+  onChatActivityChange?: (active: boolean) => void;
+}
+
+export function ChatPage({
+  onChatActivityChange,
+}: ChatPageProps) {
   const online = useOnlineStatus();
   const { chatId } = useParams();
   const navigate = useNavigate();
@@ -388,6 +395,10 @@ export function ChatPage() {
       scrollRangeIntoView(container, activeRange);
     }
   }, [activeMatchIndex, chatId, findOpen, findQuery, messages, messagesLoading]);
+// On Activity Change
+  useEffect(() => {
+    onChatActivityChange?.(busy);
+  }, [busy, onChatActivityChange]);
 
   useEffect(() => {
     const container = scrollContainerRef.current;
@@ -883,6 +894,7 @@ export function ChatPage() {
       if (requestId === regenerationId.current) {
         regenerationInProgress.current = false;
         setBusy(false);
+        onChatActivityChange?.(false);
       }
     }
   }
@@ -1112,7 +1124,7 @@ export function ChatPage() {
   }, []);
 
   return (
-    <div className="flex h-dvh min-h-120 bg-background">
+    <div className="chat-print-root flex h-dvh min-h-120 bg-background print:block print:h-auto print:min-h-0 print:overflow-visible print:bg-white">
       <ChatSidebar
         drawerRef={drawerRef}
         chats={chats}
@@ -1178,7 +1190,7 @@ export function ChatPage() {
             data-chat-scroll-container="true"
             ref={scrollContainerRef}
             data-text-size={textSize}
-            className="h-full overflow-y-auto px-5 pb-10 pt-4 sm:px-10"
+            className="chat-message-scroll h-full overflow-y-auto px-5 pb-10 pt-4 sm:px-10 print:h-auto print:max-h-none print:flex-none print:overflow-visible print:px-0 print:pb-0 print:pt-0"
             onWheel={() => {
             manualNavigationRef.current = false;
           }}
@@ -1215,10 +1227,12 @@ export function ChatPage() {
                 Loading…
               </p>
             )}
-            <MessageList
+            <h1 className="hidden print:block text-xl font-semibold mb-6 break-words">{title}</h1>
+          <MessageList
                 userName={user?.name}
               followUps={online && remaining !== 0 && followUps?.conversationId === chatId ? followUps : null}
               onFollowUp={sendFollowUp}
+                conversationId={chatId}
               messages={messages}
               loading={messagesLoading}
               busy={busy || Boolean(pendingStyle)}
@@ -1227,19 +1241,19 @@ export function ChatPage() {
               onRegenerate={regenerate}
               onBranch={handleBranch}
             />
-            <div ref={bottom} />
+            <div ref={bottom} className="print:hidden" />
           </section>
           {showJumpToLatest && (
             <IconButton
               label="Jump to latest"
               onClick={jumpToLatest}
-              className="absolute bottom-5 left-1/2 z-10 -translate-x-1/2 border border-border bg-background shadow-md"
+              className="print:hidden absolute bottom-5 left-1/2 z-10 -translate-x-1/2 border border-border bg-background shadow-md"
             >
               <Icon name="arrow-down" />
             </IconButton>
           )}
         </div>
-        <div className="w-full px-4 pb-4 sm:px-10 sm:pb-6">
+        <div className="chat-composer w-full px-4 pb-4 sm:px-10 sm:pb-6 print:hidden">
           {error && (
             <p role="alert" className="mx-auto mb-3 max-w-3xl px-2 text-sm text-danger">
               {error}
