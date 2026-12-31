@@ -2561,6 +2561,8 @@ vi.stubGlobal('matchMedia', () => ({
   it('navigates on mobile and returns focus to the Questions trigger when the panel closes', async () => {
     vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
       matches: query.includes('max-width'),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
     })));
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
       callback(0);
