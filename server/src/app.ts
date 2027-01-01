@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import mongoose from 'mongoose';
 import { buildAgent } from './agent/agent.js';
 import { buildFollowUpAgent } from './agent/followUpAgent.js';
+import { buildFlashcardAgent } from './agent/flashcardAgent.js';
 import { DEFAULT_RESPONSE_STYLE, type ResponseStyle } from './agent/responseStyles.js';
 import { buildSummaryAgent } from './agent/summaryAgent.js';
 import { buildTitleAgent } from './agent/titleAgent.js';
@@ -11,6 +12,7 @@ import { buildTranslationAgent } from './agent/translateAgent.js';
 import { config } from './config/env.js';
 import { authController as defaultAuthController } from './controller/auth.controller.js';
 import { ChatController } from './controller/chat.controller.js';
+import { FlashcardController } from './controller/flashcard.controller.js';
 import type { AuthController } from './controller/auth.controller.js';
 import { ToolController } from './controller/tool.controller.js';
 import { UsageController } from './controller/usage.controller.js';
@@ -25,6 +27,7 @@ import { notFoundMiddleware } from './middleware/notFound.middleware.js';
 import { createRequestId } from './middleware/requestId.middleware.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import { createChatRouter } from './routes/chat.routes.js';
+import { createFlashcardRouter } from './routes/flashcard.routes.js';
 import { createToolRouter } from './routes/tool.routes.js';
 import { createUsageRouter } from './routes/usage.routes.js';
 import { sendError, sendSuccess } from './utils/apiResponse.js';
@@ -42,6 +45,7 @@ export function createApp(deps: {
   buildTitleAgent?: typeof buildTitleAgent;
   buildSummaryAgent?: typeof buildSummaryAgent;
   buildFollowUpAgent?: typeof buildFollowUpAgent;
+  buildFlashcardAgent?: typeof buildFlashcardAgent;
   buildTranslationAgent?: typeof buildTranslationAgent;
   authController?: AuthController;
   rateLimitStore?: RateLimitStore;
@@ -62,6 +66,7 @@ export function createApp(deps: {
   const getTitleAgent = lazy(() => (deps.buildTitleAgent ?? buildTitleAgent)());
   const getSummaryAgent = lazy(() => (deps.buildSummaryAgent ?? buildSummaryAgent)());
   const getFollowUpAgent = lazy(() => (deps.buildFollowUpAgent ?? buildFollowUpAgent)());
+  const getFlashcardAgent = lazy(() => (deps.buildFlashcardAgent ?? buildFlashcardAgent)());
   const getTranslationAgent = lazy(() => (deps.buildTranslationAgent ?? buildTranslationAgent)());
   app.use(createRequestId({ logRequests: config.nodeEnv !== 'test' }));
   app.use(helmet());
@@ -78,6 +83,7 @@ export function createApp(deps: {
   if (deps.rateLimitStore) {
     const store = deps.rateLimitStore;
     app.use('/api/conversation', createApiRateLimit({ store, limit: GENERATION_RATE_LIMIT, keyPrefix: 'generation', methods: ['POST'] }));
+    app.use('/api/flashcards/generate', createApiRateLimit({ store, limit: GENERATION_RATE_LIMIT, keyPrefix: 'flashcards', methods: ['POST'] }));
     app.use('/api/auth', createApiRateLimit({ store, limit: AUTH_RATE_LIMIT, keyPrefix: 'auth', methods: ['POST'] }));
     app.use('/api', createApiRateLimit({ store }));
   }
@@ -87,6 +93,7 @@ export function createApp(deps: {
   app.use('/api/conversation', createChatRouter(new ChatController(getAgent, getTitleAgent, getSummaryAgent, undefined, undefined, undefined, getFollowUpAgent, getTranslationAgent)));
   app.use('/api/tools', createToolRouter(new ToolController(tools)));
   app.use('/api/usage', createUsageRouter(new UsageController()));
+  app.use('/api/flashcards', createFlashcardRouter(new FlashcardController(getFlashcardAgent)));
   app.use(notFoundMiddleware);
   app.use(errorMiddleware);
   return app;
