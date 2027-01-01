@@ -2579,6 +2579,8 @@ describe('conversation API', () => {
     const app = createApp({
       buildAgent: (_model, disabledTools) => buildAgent(replyModel, disabledTools),
       buildTitleAgent: () => buildTitleAgent(new ScriptedModel([new AIMessage('Release')])),
+      buildFollowUpAgent: () =>
+        buildFollowUpAgent(new ScriptedModel([new AIMessage('What would you like to learn next?')])),
     });
     const token = await register(app, 'web-search-abort@example.com');
     const authorization = { Authorization: `Bearer ${token}` };
@@ -2686,6 +2688,10 @@ describe('conversation API', () => {
       const regenerated = await request(app).post(`/api/conversation/${chatId}/regenerate`).set(authorization);
       expect(regenerated.text).toContain('event: done');
       expect(replySpy).toHaveBeenCalledTimes(2);
+      expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual(
+        Array.from({ length: 4 }, () => 'https://api.tavily.com/search'),
+      );
+      expect(fetchMock.mock.calls.every(([, init]) => init?.method === 'POST')).toBe(true);
       expect(fetchMock).toHaveBeenCalledTimes(4);
     } finally {
       vi.unstubAllEnvs();
