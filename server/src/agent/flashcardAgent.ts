@@ -47,8 +47,14 @@ export function buildFlashcardAgent(model?: BaseChatModel) {
 
 export type FlashcardAgent = ReturnType<typeof buildFlashcardAgent>;
 
-async function invokeWithTimeout(agent: FlashcardAgent, prompt: string): Promise<string> {
-  const signal = combineAbortSignal(undefined, FLASHCARD_MODEL_TIMEOUT_MS);
+async function invokeWithTimeout(
+  agent: FlashcardAgent,
+  prompt: string,
+  callerSignal?: AbortSignal,
+): Promise<string> {
+  if (callerSignal?.aborted) throw callerSignal.reason;
+
+  const signal = combineAbortSignal(callerSignal, FLASHCARD_MODEL_TIMEOUT_MS);
   let abortListener: (() => void) | undefined;
   const aborted = new Promise<never>((_resolve, reject) => {
     abortListener = () => reject(signal.reason);
@@ -90,9 +96,13 @@ function generationPrompt(answer: string, retry: boolean): string {
 }
 
 /** Generates validated drafts. Only invalid output is retried; provider and timeout errors propagate. */
-export async function generateFlashcards(agent: FlashcardAgent, answer: string): Promise<FlashcardDraft[]> {
+export async function generateFlashcards(
+  agent: FlashcardAgent,
+  answer: string,
+  callerSignal?: AbortSignal,
+): Promise<FlashcardDraft[]> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const raw = await invokeWithTimeout(agent, generationPrompt(answer, attempt === 1));
+    const raw = await invokeWithTimeout(agent, generationPrompt(answer, attempt === 1), callerSignal);
     try {
       return parseFlashcards(raw);
     } catch (error) {

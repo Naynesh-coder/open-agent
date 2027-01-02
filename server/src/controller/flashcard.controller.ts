@@ -20,16 +20,33 @@ export class FlashcardController {
   /** Generates validated, unsaved drafts from an answer. */
   generate: RequestHandler = async (req, res) => {
     const { answer } = matchedData<{ answer: string }>(req);
-    let cards: FlashcardDraft[];
+    const abortController = new AbortController();
+    const onRequestAborted = () => abortController.abort();
+    const onResponseClose = () => {
+      if (!res.writableEnded) abortController.abort();
+    };
+    req.once('aborted', onRequestAborted);
+    res.once('close', onResponseClose);
+    if (req.aborted || (res.destroyed && !res.writableEnded)) abortController.abort();
+
     try {
-      cards = await generateFlashcards(this.getAgent(), answer);
+      const cards: FlashcardDraft[] = await generateFlashcards(
+        this.getAgent(),
+        answer,
+        abortController.signal,
+      );
+      if (abortController.signal.aborted || res.destroyed) return;
+      sendSuccess(res, 200, 'Flashcard drafts generated', { cards });
     } catch (error) {
+      if (abortController.signal.aborted || res.destroyed) return;
       if (error instanceof FlashcardGenerationError) {
         throw new AppError(502, 'FLASHCARD_GENERATION_FAILED', error.message);
       }
       throw error;
+    } finally {
+      req.off('aborted', onRequestAborted);
+      res.off('close', onResponseClose);
     }
-    sendSuccess(res, 200, 'Flashcard drafts generated', { cards });
   };
 
   /** Persists explicitly submitted cards, subject to the user's card limit. */

@@ -89,6 +89,37 @@ describe('flashcard generation', () => {
     expect(model.calls).toHaveLength(1);
   });
 
+  it('passes caller cancellation to the model and does not retry after cancellation', async () => {
+    let capturedSignal: AbortSignal | undefined;
+    let resolveStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      resolveStarted = resolve;
+    });
+    const model = new ScriptedModel([new AIMessage(validOutput)]);
+    const generate = vi.spyOn(model, '_generate').mockImplementation(async (_messages, options) => {
+      capturedSignal = options.signal;
+      resolveStarted();
+      return new Promise((_resolve, reject) => {
+        const signal = options.signal;
+        if (signal?.aborted) {
+          reject(signal.reason);
+          return;
+        }
+        signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+      });
+    });
+    const callerController = new AbortController();
+    const generation = generateFlashcards(buildFlashcardAgent(model), 'An answer', callerController.signal);
+
+    await started;
+    callerController.abort();
+
+    await expect(generation).rejects.toMatchObject({ name: 'AbortError' });
+    expect(capturedSignal).toBeDefined();
+    expect(capturedSignal?.aborted).toBe(true);
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+
   it('enforces the model-call timeout', async () => {
     const timeoutController = new AbortController();
     vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeoutController.signal);
