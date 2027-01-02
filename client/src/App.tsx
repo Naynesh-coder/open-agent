@@ -9,6 +9,7 @@ import { SettingsPage } from './pages/SettingsPage.tsx';
 import UpdatePrompt from './components/UpdatePrompt.tsx';
 import { lazy, Suspense, useState } from 'react';
 import { AsyncLoadBoundary } from './components/AsyncLoadBoundary.tsx';
+import { ImportPage } from './pages/ImportPage.tsx';
 import { UsagePage } from './pages/UsagePage.tsx';
 
 const FlashcardsPage = lazy(() =>
@@ -76,6 +77,12 @@ function AppUpdates({ isChatActive }: { isChatActive: boolean }) {
   return <UpdatePrompt isChatActive={isChatActive} hasOfflineBanner={Boolean(chat && user && !loading)} />;
 }
 
+function ProtectedImport() {
+  const { user, loading } = useAuth();
+  if (loading) return <main className="grid min-h-screen place-items-center text-muted">Loading…</main>;
+  return user ? <ImportPage /> : <Navigate to="/login" replace />;
+}
+
 function ProtectedUsage() {
   const { user, loading } = useAuth();
 
@@ -99,6 +106,7 @@ export default function App() {
         <Route path="/settings" element={<ProtectedSettings />} />
         <Route path="/flashcards" element={<ProtectedFlashcards />} />
         <Route path="/review" element={<ProtectedReview />} />
+        <Route path="/import" element={<ProtectedImport />} />
         <Route path="/usage" element={<ProtectedUsage />} />
         <Route path="/prompts" element={<ProtectedPrompts />} />
         <Route path="/" element={<Navigate to="/chats" replace />} />
