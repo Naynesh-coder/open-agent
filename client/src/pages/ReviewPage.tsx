@@ -23,6 +23,13 @@ function errorMessage(reason: unknown): string {
   return reason instanceof Error ? reason.message : 'Unable to review this flashcard. Please try again.';
 }
 
+function reviewErrorMessage(reason: unknown): string {
+  if (reason instanceof ApiError && reason.status === 404) {
+    return 'This flashcard is no longer available. Refresh your review queue.';
+  }
+  return errorMessage(reason);
+}
+
 export function ReviewPage() {
   const [cards, setCards] = useState<Flashcard[]>([]);
   const [index, setIndex] = useState(0);
@@ -35,6 +42,7 @@ export function ReviewPage() {
   const requestRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
   const ratingInFlightRef = useRef(false);
+  const refreshInFlightRef = useRef(false);
   const focusNextCardRef = useRef(false);
   const focusBackAfterRevealRef = useRef(false);
   const focusCompletedHeadingRef = useRef(false);
@@ -60,6 +68,7 @@ export function ReviewPage() {
       setRating(null);
       setCompleted(dueCards.length === 0);
       focusNextCardRef.current = dueCards.length > 0;
+      focusCompletedHeadingRef.current = dueCards.length === 0;
       return true;
     } catch (reason) {
       if (mountedRef.current && !controller.signal.aborted) setError(errorMessage(reason));
@@ -79,11 +88,11 @@ export function ReviewPage() {
   }, [loadDueCards]);
 
   useEffect(() => {
-    if (focusNextCardRef.current && currentCard) {
+    if (focusNextCardRef.current && !loading && currentCard) {
       cardHeadingRef.current?.focus();
       focusNextCardRef.current = false;
     }
-  }, [cards, currentCard]);
+  }, [cards, currentCard, loading]);
 
   useEffect(() => {
     if (revealed && focusBackAfterRevealRef.current) {
@@ -97,11 +106,21 @@ export function ReviewPage() {
   }, [loading, staleReview]);
 
   useEffect(() => {
-    if (completed && focusCompletedHeadingRef.current) {
+    if (completed && !loading && focusCompletedHeadingRef.current) {
       completedHeadingRef.current?.focus();
       focusCompletedHeadingRef.current = false;
     }
-  }, [completed]);
+  }, [completed, loading]);
+
+  const refreshReviewQueue = useCallback(async () => {
+    if (refreshInFlightRef.current) return;
+    refreshInFlightRef.current = true;
+    try {
+      await loadDueCards();
+    } finally {
+      refreshInFlightRef.current = false;
+    }
+  }, [loadDueCards]);
 
   async function submitRating(selectedRating: FlashcardRating) {
     const card = currentCard;
@@ -129,8 +148,8 @@ export function ReviewPage() {
       }
     } catch (reason) {
       if (mountedRef.current) {
-        setError(errorMessage(reason));
-        setStaleReview(reason instanceof ApiError && reason.status === 409);
+        setError(reviewErrorMessage(reason));
+        setStaleReview(reason instanceof ApiError && (reason.status === 404 || reason.status === 409));
       }
       setRating(null);
     } finally {
@@ -194,6 +213,7 @@ export function ReviewPage() {
             ) : (
               <button
                 type="button"
+                disabled={staleReview}
                 onClick={() => {
                   focusBackAfterRevealRef.current = true;
                   setRevealed(true);
@@ -223,10 +243,10 @@ export function ReviewPage() {
               <button
                 ref={staleRefreshRef}
                 type="button"
-                onClick={() => void loadDueCards()}
+                onClick={() => void refreshReviewQueue()}
                 className="mt-4 rounded-full bg-field px-4 py-2 text-sm font-medium hover:bg-hover"
               >
-                Refresh due cards
+                Refresh review queue
               </button>
             )}
           </article>

@@ -148,7 +148,7 @@ describe('ReviewPage', () => {
     await user.click(screen.getByRole('button', { name: 'Again' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('changed in another session');
-    const refresh = screen.getByRole('button', { name: 'Refresh due cards' });
+    const refresh = screen.getByRole('button', { name: 'Refresh review queue' });
     expect(refresh).toHaveFocus();
     await user.click(refresh);
     expect(await screen.findByRole('status')).toHaveTextContent('Card 1 of 1');
@@ -175,12 +175,131 @@ describe('ReviewPage', () => {
     await screen.findByText('Front card-1');
     await user.click(screen.getByRole('button', { name: 'Reveal answer' }));
     await user.click(screen.getByRole('button', { name: 'Again' }));
-    await screen.findByRole('button', { name: 'Refresh due cards' });
-    await user.click(screen.getByRole('button', { name: 'Refresh due cards' }));
+    await screen.findByRole('button', { name: 'Refresh review queue' });
+    await user.click(screen.getByRole('button', { name: 'Refresh review queue' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load due cards');
-    expect(screen.getByRole('button', { name: 'Refresh due cards' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Refresh review queue' })).toHaveFocus();
     expect(screen.getByRole('button', { name: 'Again' })).toBeDisabled();
+  });
+
+  it('marks a 404 review card unavailable and blocks further ratings', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(success({ cards: [card('missing-card')] }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        success: false,
+        message: 'Flashcard not found',
+        error: { code: 'FLASHCARD_NOT_FOUND', details: [] },
+      }), { status: 404, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage();
+
+    await screen.findByText('Front missing-card');
+    await user.click(screen.getByRole('button', { name: 'Reveal answer' }));
+    await user.click(screen.getByRole('button', { name: 'Good' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This flashcard is no longer available. Refresh your review queue.',
+    );
+    for (const label of ['Again', 'Hard', 'Good', 'Easy']) {
+      expect(screen.getByRole('button', { name: label })).toBeDisabled();
+      fireEvent.click(screen.getByRole('button', { name: label }));
+    }
+    expect(screen.getByRole('button', { name: 'Refresh review queue' })).toHaveFocus();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('replaces an unavailable card with the refreshed due queue', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(success({ cards: [card('missing-card')] }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        success: false,
+        message: 'Flashcard not found',
+        error: { code: 'FLASHCARD_NOT_FOUND', details: [] },
+      }), { status: 404, headers: { 'Content-Type': 'application/json' } }))
+      .mockResolvedValueOnce(success({ cards: [card('next-card')] }))
+      .mockResolvedValueOnce(success({ card: card('next-card', 5) }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage();
+
+    await screen.findByText('Front missing-card');
+    await user.click(screen.getByRole('button', { name: 'Reveal answer' }));
+    await user.click(screen.getByRole('button', { name: 'Again' }));
+    await user.click(await screen.findByRole('button', { name: 'Refresh review queue' }));
+
+    expect(await screen.findByText('Front next-card')).toBeInTheDocument();
+    expect(screen.queryByText('Front missing-card')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Flashcard 1' })).toHaveFocus();
+    expect(fetchMock.mock.calls[2]?.[0]).toBe('/api/flashcards/due?limit=100');
+
+    await user.click(screen.getByRole('button', { name: 'Reveal answer' }));
+    await user.click(screen.getByRole('button', { name: 'Again' }));
+    expect(fetchMock.mock.calls[3]?.[0]).toBe('/api/flashcards/next-card/review');
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('shows the empty state after refreshing an unavailable card', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(success({ cards: [card('missing-card')] }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        success: false,
+        message: 'Flashcard not found',
+        error: { code: 'FLASHCARD_NOT_FOUND', details: [] },
+      }), { status: 404, headers: { 'Content-Type': 'application/json' } }))
+      .mockResolvedValueOnce(success({ cards: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage();
+
+    await screen.findByText('Front missing-card');
+    await user.click(screen.getByRole('button', { name: 'Reveal answer' }));
+    await user.click(screen.getByRole('button', { name: 'Easy' }));
+    await user.click(await screen.findByRole('button', { name: 'Refresh review queue' }));
+
+    expect(await screen.findByRole('heading', { name: 'You’re all caught up' })).toHaveFocus();
+    expect(screen.queryByText('Front missing-card')).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps the card unavailable after a failed refresh and allows another refresh attempt', async () => {
+    const user = userEvent.setup();
+    let rejectRefresh!: (response: Response) => void;
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(success({ cards: [card('missing-card')] }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        success: false,
+        message: 'Flashcard not found',
+        error: { code: 'FLASHCARD_NOT_FOUND', details: [] },
+      }), { status: 404, headers: { 'Content-Type': 'application/json' } }))
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => { rejectRefresh = resolve; }))
+      .mockResolvedValueOnce(success({ cards: [card('next-card')] }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage();
+
+    await screen.findByText('Front missing-card');
+    await user.click(screen.getByRole('button', { name: 'Reveal answer' }));
+    await user.click(screen.getByRole('button', { name: 'Hard' }));
+    const refresh = await screen.findByRole('button', { name: 'Refresh review queue' });
+    fireEvent.click(refresh);
+    fireEvent.click(refresh);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    rejectRefresh(new Response(JSON.stringify({
+      success: false,
+      message: 'Temporary network failure',
+      error: { code: 'LOAD_FAILED', details: [] },
+    }), { status: 503, headers: { 'Content-Type': 'application/json' } }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Temporary network failure');
+    for (const label of ['Again', 'Hard', 'Good', 'Easy']) {
+      expect(screen.getByRole('button', { name: label })).toBeDisabled();
+    }
+    await user.click(screen.getByRole('button', { name: 'Refresh review queue' }));
+
+    expect(await screen.findByText('Front next-card')).toBeInTheDocument();
+    expect(screen.queryByText('Front missing-card')).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
   it('shows an empty state when there are no cards due', async () => {
