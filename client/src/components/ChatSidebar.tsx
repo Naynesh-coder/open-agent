@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type RefObject } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import type { Chat } from '../api/chats.ts';
 import { groupChatsByDate } from '../utils/groupChatsByDate.ts';
 import { Icon } from './Icon.tsx';
@@ -327,6 +327,19 @@ export function ChatSidebar({
             Daily review
           </Link>
         </nav>
+        <NavLink
+          to="/usage"
+          onClick={onClose}
+          className={({ isActive }) =>
+            `mt-2 flex items-center rounded-full px-4 py-2.5 text-sm transition-colors ${
+              isActive
+                ? 'bg-surface font-medium text-text'
+                : 'text-muted hover:bg-hover hover:text-text'
+            }`
+          }
+        >
+          Usage
+        </NavLink>
 
         <label className="relative mt-4 block">
           <span className="sr-only">Search chats</span>
